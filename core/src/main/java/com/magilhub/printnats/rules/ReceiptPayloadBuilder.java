@@ -280,6 +280,7 @@ public final class ReceiptPayloadBuilder {
         put(u, "country", get(rd, "country"));
         u.addProperty("showKotNumber", restaurant.flag("showKotNumber", "false"));
         u.addProperty("showReceiptNo", restaurant.flag("showReceiptNo", "true"));
+        u.addProperty("showStaffNameInReceipt", restaurant.flag("showStaffNameInReceipt", "false"));
         u.addProperty("showRestaurantName", restaurant.flag("showRestaurantName", "true"));
         u.add("reviewMessage", Js.or(get(flags, "reviewMessage"), new JsonPrimitive("")).deepCopy());
         u.add("reviewQRLink", Js.or(get(flags, "reviewQRLink"), new JsonPrimitive("")).deepCopy());

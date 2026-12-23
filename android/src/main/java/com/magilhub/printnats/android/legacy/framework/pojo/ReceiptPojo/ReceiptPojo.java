@@ -70,6 +70,7 @@ public class ReceiptPojo {
 
     private String showKotNumber;
     private String showReceiptNo;
+    private String showStaffNameInReceipt;
     private String showRestaurantName;
 
     private boolean isSalesOrder;
@@ -320,6 +321,10 @@ public class ReceiptPojo {
 
     public String getShowReceiptNo() {
         return showReceiptNo;
+    }
+
+    public String getShowStaffNameInReceipt() {
+        return showStaffNameInReceipt;
     }
 
     public String getShowRestaurantName() {

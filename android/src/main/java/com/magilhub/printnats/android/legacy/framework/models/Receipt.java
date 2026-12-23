@@ -480,6 +480,10 @@ public class Receipt {
     @Expose
     private String showReceiptNo;
 
+    @SerializedName("showStaffNameInReceipt")
+    @Expose
+    private String showStaffNameInReceipt;
+
     @SerializedName("showStationName")
     @Expose
     private String showStationName;
@@ -1567,6 +1571,7 @@ public class Receipt {
     public String getShowStaffNameInKOT() { return showStaffNameInKOT; }
 
     public String getShowReceiptNo() { return showReceiptNo; }
+    public String getShowStaffNameInReceipt() { return showStaffNameInReceipt; }
 
     public String getKotFontStyle() { return kotFontStyle; }
 

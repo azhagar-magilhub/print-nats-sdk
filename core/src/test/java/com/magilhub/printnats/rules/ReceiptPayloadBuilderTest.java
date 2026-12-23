@@ -228,6 +228,31 @@ public class ReceiptPayloadBuilderTest {
         assertEquals("", s(none, "cashChange"));
     }
 
+    // ---- 0d. "Server: <name>" on the receipt (uiFeatureFlags.showStaffNameInReceipt) ----------------
+
+    /**
+     * printNetworkReceipt: {@code showStaffNameInReceipt: uiFeatureFlags?.showStaffNameInReceipt?.toString() || "false"};
+     * optimizeReceiptData passes it on the same way, next to showReceiptNo. The renderer prints "Server: <name>"
+     * only for "true" (TTN-980).
+     */
+    @Test
+    public void showStaffNameInReceiptFlagDefaultsToFalse() {
+        JsonObject order = paidOrder();
+        order.addProperty("serverStaffName", "Priya");
+
+        JsonObject off = builder.build(order, restaurant(), new FakeServices()).payload;
+        assertEquals("false", s(off, "showStaffNameInReceipt"));
+
+        JsonObject on = builder.build(order, restaurant("{'showStaffNameInReceipt':true}"), new FakeServices()).payload;
+        assertEquals("true", s(on, "showStaffNameInReceipt"));
+        assertEquals("Priya", s(on, "serverStaffName"));
+        List<String> keys = new ArrayList<>(on.keySet());
+        assertEquals(keys.indexOf("showReceiptNo") + 1, keys.indexOf("showStaffNameInReceipt"));
+
+        assertEquals("true", s(builder.build(order, restaurant("{'showStaffNameInReceipt':'true'}"), new FakeServices()).payload,
+                "showStaffNameInReceipt"));
+    }
+
     // ---- 1. plain paid receipt --------------------------------------------------------------------
 
     @Test

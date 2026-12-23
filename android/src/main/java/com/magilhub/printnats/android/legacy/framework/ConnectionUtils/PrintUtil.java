@@ -995,6 +995,16 @@ public class PrintUtil {
             printerCommands.printText("\n", EscPosPrinterCommands.TEXT_SIZE_DOUBLE_WIDTH);
             printerCommands.setAlign(EscPosPrinterCommands.TEXT_ALIGN_LEFT);
 
+            // uiFeatureFlags.showStaffNameInReceipt: "Server: <name>" (name regular, like the label) between dashed lines.
+            String receiptStaffName = receipt.getServerStaffName() != null ? receipt.getServerStaffName().toString().trim() : "";
+            if ("true".equalsIgnoreCase(receipt.getShowStaffNameInReceipt()) && !receiptStaffName.isEmpty()) {
+                String staffDashedLine = String.valueOf(new char[cols]).replace("\0", "-");
+                printerCommands.printText(staffDashedLine + "\n", EscPosPrinterCommands.TEXT_SIZE_NORMAL);
+                printerCommands.printText("Server: ", EscPosPrinterCommands.TEXT_SIZE_NORMAL);
+                printerCommands.printText(receiptStaffName + "\n", EscPosPrinterCommands.TEXT_SIZE_NORMAL);
+                printerCommands.printText(staffDashedLine + "\n", EscPosPrinterCommands.TEXT_SIZE_NORMAL);
+            }
+
             stringBuilder = new StringBuilder();
 
             if (receipt.printQR()) {
@@ -4029,6 +4039,27 @@ public class PrintUtil {
                 canvas.drawText("Ref No #" + refOrderNo, rightX, currentY + headerSize, paint);
                 currentY += headerSize * lineSpacingMultiplier;
             }
+            // uiFeatureFlags.showStaffNameInReceipt: "Server: <name>" (name regular, like the label) between dotted lines.
+            if ("true".equalsIgnoreCase(receiptJson.getShowStaffNameInReceipt()) && !staffName.trim().isEmpty()) {
+                paint.setStyle(Paint.Style.FILL_AND_STROKE);
+                paint.setStrokeWidth(3);
+                paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{8, 8}, 0));
+                lineY = currentY + dashSize / 2;
+                canvas.drawLine(0, lineY, width, lineY, paint);
+                paint.setPathEffect(null);
+                paint.setStyle(Paint.Style.FILL);
+                currentY += tableHeaderSize;
+
+                String serverLabel = "Server: ";
+                paint.setTextAlign(Paint.Align.LEFT);
+                paint.setTextSize(tableHeaderSize); // a little larger than the date / Order # row
+                paint.setTypeface(regularFont);
+                canvas.drawText(serverLabel, leftX, currentY + tableHeaderSize, paint);
+                float labelWidth = paint.measureText(serverLabel);
+                canvas.drawText(staffName.trim(), leftX + labelWidth, currentY + tableHeaderSize, paint);
+                paint.setTypeface(regularFont);
+                currentY += tableHeaderSize * lineSpacingMultiplier;
+            }
             // Determine currency symbol
             String currencySymbol = "";
             if (receiptJson.getBusinessDetails().getCountry() != null) {
@@ -5244,6 +5275,29 @@ public class PrintUtil {
                 paint.setTextAlign(Paint.Align.RIGHT);
                 canvas.drawText("Ref No #" + refOrderNo, rightX, currentY + headerSize, paint);
                 currentY += headerSize * lineSpacingMultiplier;
+            }
+            // uiFeatureFlags.showStaffNameInReceipt: "Server: <name>" (name regular, like the label) under a dotted line,
+            // same as the itemized receipt.
+            if ("true".equalsIgnoreCase(receiptJson.getShowStaffNameInReceipt()) && !staffName.trim().isEmpty()) {
+                paint.setStyle(Paint.Style.FILL_AND_STROKE);
+                paint.setStrokeWidth(3);
+                paint.setPathEffect(new android.graphics.DashPathEffect(new float[]{8, 8}, 0));
+                lineY = currentY + dashSize / 2;
+                canvas.drawLine(0, lineY, width, lineY, paint);
+                paint.setPathEffect(null);
+                paint.setStyle(Paint.Style.FILL);
+                currentY += tableHeaderSize;
+
+                String serverLabel = "Server: ";
+                paint.setTextAlign(Paint.Align.LEFT);
+                paint.setTextSize(tableHeaderSize);
+                paint.setTypeface(regularFont);
+                canvas.drawText(serverLabel, leftX, currentY + tableHeaderSize, paint);
+                float labelWidth = paint.measureText(serverLabel);
+                canvas.drawText(staffName.trim(), leftX + labelWidth, currentY + tableHeaderSize, paint);
+                paint.setTypeface(regularFont);
+                paint.setTextSize(headerSize);
+                currentY += tableHeaderSize * lineSpacingMultiplier;
             }
             // Determine currency symbol
             String currencySymbol = "";
