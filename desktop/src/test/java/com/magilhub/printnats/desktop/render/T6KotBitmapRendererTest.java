@@ -15,6 +15,7 @@ import java.nio.charset.Charset;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -95,6 +96,44 @@ public class T6KotBitmapRendererTest {
             f.write(res.bytes);
         }
         System.out.println("T6 image KOT: " + res.bytes.length + " bytes -> " + out);
+    }
+
+    /** Rows of the first GS v 0 raster in the stream: {bytesPerRow, rows, firstInkRow, lastInkRow, endOffset}. */
+    private static int[] raster(byte[] b) {
+        int at = new String(b, LATIN1).indexOf(RASTER);
+        assertTrue("no raster", at >= 0);
+        int w = (b[at + 4] & 0xFF) | (b[at + 5] & 0xFF) << 8;
+        int h = (b[at + 6] & 0xFF) | (b[at + 7] & 0xFF) << 8;
+        int first = -1, last = -1;
+        for (int r = 0; r < h; r++) {
+            for (int x = 0; x < w; x++) {
+                if (b[at + 8 + r * w + x] != 0) {
+                    if (first < 0) first = r;
+                    last = r;
+                    break;
+                }
+            }
+        }
+        return new int[]{w, h, first, last, at + 8 + w * h};
+    }
+
+    /**
+     * MerchantApp a8b6f6376 / 2cdec1d24 / 446241f6c: 5 blank lines (150 px) above the first line and under
+     * the last one are part of the bitmap, and the cut follows the image directly.
+     */
+    @Test
+    public void blankSpaceAboveAndBelowIsInTheBitmapAndTheCutFollowsIt() {
+        byte[] bytes = renderT6(false).bytes;
+        int[] r = raster(bytes);
+        assertEquals("80 mm is 576 px wide", 72, r[0]);
+        assertTrue("blank rows above the first line: " + r[2], r[2] >= 150 && r[2] < 200);
+        int below = r[1] - 1 - r[3];
+        assertTrue("blank rows under the last line: " + below, below >= 150 && below < 200);
+        // Nothing but the cut (GS V 1) after the image.
+        assertEquals(bytes.length - 3, r[4]);
+        assertEquals(0x1D, bytes[r[4]]);
+        assertEquals(0x56, bytes[r[4] + 1]);
+        assertEquals(0x01, bytes[r[4] + 2]);
     }
 
     @Test

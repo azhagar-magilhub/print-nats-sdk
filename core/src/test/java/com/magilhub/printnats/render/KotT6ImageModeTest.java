@@ -17,8 +17,8 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * Template 6 line ROLES in image mode — the half of MerchantApp's image-mode T6
- * ({@code d2228e6bb^}) that is pure logic and so can be checked on the JVM. The bitmap itself needs
+ * Template 6 line ROLES and layout in image mode — the half of MerchantApp's image-mode T6
+ * (Release-44: {@code 44b30074a}, {@code 10c65bded}) that is pure logic and so can be checked on the JVM. The bitmap itself needs
  * a Canvas, so it is exercised by the desktop Java2D test and by a real print.
  *
  * <p>Text mode (no rasteriser) must keep the firmware sizes — that is what the thermal parity suite
@@ -45,9 +45,14 @@ public class KotT6ImageModeTest {
     }
 
     public static Receipt t6Receipt() {
+        return receipt("6");
+    }
+
+    /** The same ticket on another thermal template. */
+    private static Receipt receipt(String templateNo) {
         Date now = new Date();
         JsonObject r = new JsonObject();
-        r.addProperty("templateNo", "6");
+        r.addProperty("templateNo", templateNo);
         r.addProperty("currentDate", new SimpleDateFormat("MM/dd/yy").format(now));
         r.addProperty("currentTime", new SimpleDateFormat("hh:mm a").format(now));
         r.addProperty("orderNo", "042217");
@@ -90,26 +95,177 @@ public class KotT6ImageModeTest {
     @Test
     public void imageModeTagsEachLineWithItsRole() {
         List<KotLineDesc> L = t6Lines(true);
-        // Head: the ORDER line and the order type / source sit above the key lines.
+        // Head: the ORDER line (with the customer's name) and the order type / source sit above the key lines.
         assertEquals(KotLineDesc.T6_ROLE_HEAD, find(L, "ORDER:").size);
         assertEquals(KotLineDesc.T6_ROLE_HEAD, find(L, "Dine In").size);
-        // Key: Server, Ticket #, Order #, REPRINT.
-        assertEquals(KotLineDesc.T6_ROLE_KEY, find(L, "Server:").size);
+        // Key: Ticket #, REPRINT.
         assertEquals(KotLineDesc.T6_ROLE_KEY, find(L, "Ticket #:").size);
-        assertEquals(KotLineDesc.T6_ROLE_KEY, find(L, "Order #:").size);
         assertEquals(KotLineDesc.T6_ROLE_KEY, find(L, "*** REPRINT ***").size);
-        // Item: items, customer, order note, table.
+        // Item: items, order note, table.
         assertEquals(KotLineDesc.T6_ROLE_ITEM, find(L, "1  Chicken Biryani").size);
-        assertEquals(KotLineDesc.T6_ROLE_ITEM, find(L, "Arun Kumar").size);
         assertEquals(KotLineDesc.T6_ROLE_ITEM, find(L, "no onions please").size);
         assertEquals(KotLineDesc.T6_ROLE_ITEM, find(L, "Table:").size);
         // Modifier: the group line, the option line and the item note.
         assertEquals(KotLineDesc.T6_ROLE_MODIFIER, find(L, "Spice").size);
         assertEquals(KotLineDesc.T6_ROLE_MODIFIER, find(L, "1  Hot").size);
         assertEquals(KotLineDesc.T6_ROLE_MODIFIER, find(L, "Extra Spicy").size);
-        // Meta: the date / Printed / Sent lines keep the normal size, so they draw at T6_PX_META.
+        // Meta: the date / Printed lines keep the normal size, so they draw at T6_PX_META.
+        assertEquals(KotLineDesc.SIZE_NORMAL, find(L, "10/30/2026").size);
         assertEquals(KotLineDesc.SIZE_NORMAL, find(L, "Printed:").size);
-        assertEquals(KotLineDesc.SIZE_NORMAL, find(L, "Sent:").size);
+    }
+
+    private static boolean has(List<KotLineDesc> lines, String startsWith) {
+        for (KotLineDesc d : lines) {
+            if (d.text != null && d.text.trim().startsWith(startsWith)) return true;
+        }
+        return false;
+    }
+
+    private static List<KotLineDesc> t6Lines(Receipt r, boolean imageMode) {
+        return KotLines.build(r, true, "Tandoor", 46,
+                imageMode ? KotLineDesc.T6_ROLE_ITEM : 2,
+                imageMode ? KotLineDesc.T6_ROLE_MODIFIER : KotLineDesc.SIZE_NORMAL,
+                "title", true, imageMode, 0L);
+    }
+
+    /**
+     * MerchantApp 44b30074a: the customer's name rides on the ORDER line, the phone prints centred right
+     * under it at the ORDER size, and the separate name / phone block, the Server line, the Order # line
+     * and (446241f6c) the Sent line are gone. Ticket # and REPRINT stay.
+     */
+    @Test
+    public void nameRidesOnTheOrderLineAndPhoneSitsUnderIt() {
+        Receipt r = t6Receipt();
+        r.setPhone("9876543210");
+        for (boolean imageMode : new boolean[]{true, false}) {
+            String mode = imageMode ? "image" : "text";
+            List<KotLineDesc> L = t6Lines(r, imageMode);
+            int order = -1;
+            for (int i = 0; i < L.size(); i++) if (L.get(i).text.startsWith("ORDER:")) order = i;
+            assertTrue(mode, order >= 0);
+            assertEquals(mode, "ORDER: 17 - Arun Kumar", L.get(order).text);
+            assertTrue(mode, L.get(order).center);
+            KotLineDesc phone = L.get(order + 1);
+            assertEquals(mode, "9876543210", phone.text);
+            assertTrue(mode, phone.center);
+            assertEquals(mode, L.get(order).size, phone.size);
+            assertEquals(mode, imageMode ? KotLineDesc.T6_ROLE_HEAD : 2, phone.size);
+            // Printed once each: no separate customer block further down.
+            int names = 0, phones = 0;
+            for (KotLineDesc d : L) {
+                if (d.text.contains("Arun Kumar")) names++;
+                if (d.text.contains("9876543210")) phones++;
+            }
+            assertEquals(mode, 1, names);
+            assertEquals(mode, 1, phones);
+            assertFalse(mode, has(L, "Server:"));
+            assertFalse(mode, has(L, "Order #:"));
+            assertFalse(mode, has(L, "Sent:"));
+            assertTrue(mode, has(L, "Ticket #: 0171"));
+            assertTrue(mode, has(L, "*** REPRINT ***"));
+            // The buzzer took the ORDER line, so the table still has its own line.
+            assertTrue(mode, has(L, "Table:B6"));
+        }
+    }
+
+    /** ORDER line reference: buzzer, else table, else "*" (10c65bded, was "-"); the name alone when neither. */
+    @Test
+    public void orderLineFallsBackToTableThenNameThenStar() {
+        Receipt table = t6Receipt();
+        table.setBuzzerNo("");
+        assertEquals("ORDER: B6 - Arun Kumar", find(t6Lines(table, true), "ORDER:").text);
+        // The table is on the ORDER line already — no "Table:" line of its own.
+        assertFalse(has(t6Lines(table, true), "Table:"));
+
+        Receipt nameOnly = t6Receipt();
+        nameOnly.setBuzzerNo(null);
+        nameOnly.setTableName(null);
+        assertEquals("ORDER: Arun Kumar", find(t6Lines(nameOnly, true), "ORDER:").text);
+
+        Receipt nothing = t6Receipt();
+        nothing.setBuzzerNo(" ");
+        nothing.setTableName("");
+        nothing.setFullName("  ");
+        assertEquals("ORDER: *", find(t6Lines(nothing, true), "ORDER:").text);
+        assertEquals("ORDER: *", find(t6Lines(nothing, false), "ORDER:").text);
+
+        Receipt buzzerOnly = t6Receipt();
+        buzzerOnly.setFullName(null);
+        assertEquals("ORDER: 17", find(t6Lines(buzzerOnly, true), "ORDER:").text);
+    }
+
+    /** MerchantApp 0ea4827ea: Template 6 always closes the table / guests block with a divider. */
+    @Test
+    public void dividerUnderTheGuestCountEvenWithNothingBeforeTheItems() {
+        Receipt r = t6Receipt();
+        r.setFullName(null);
+        r.setComment(null);
+        List<KotLineDesc> L = t6Lines(r, true);
+        int guests = -1;
+        for (int i = 0; i < L.size(); i++) if (L.get(i).text.startsWith("Guests:")) guests = i;
+        assertTrue(guests >= 0);
+        assertTrue(L.get(guests + 1).text.replace("-", "").isEmpty());
+        assertTrue(L.get(guests + 2).text.contains("Chicken Biryani"));
+    }
+
+    /** The Template 6 changes stay in Template 6: Template 5 keeps Server, Order # and its customer block. */
+    @Test
+    public void otherTemplatesKeepServerOrderNoAndTheCustomerBlock() {
+        Receipt r = t6Receipt();
+        r.setPhone("9876543210");
+        List<KotLineDesc> L = KotLines.build(r, true, "Tandoor", 46,
+                KotLineDesc.SIZE_NORMAL, KotLineDesc.SIZE_NORMAL, "title", false, false, 0L);
+        assertFalse(has(L, "ORDER:"));
+        assertEquals("Server: Nancy S", find(L, "Server:").text);
+        assertEquals("Order #: 042217", find(L, "Order #:").text);
+        assertEquals("Arun Kumar", find(L, "Arun Kumar").text);
+        assertEquals("9876543210", find(L, "9876543210").text);
+        assertEquals("  Buzzer #: 17", find(L, "Buzzer #:").text.replaceAll("\\s+$", ""));
+    }
+
+    // ---- bytes ---------------------------------------------------------------------------------------
+
+    private static final java.nio.charset.Charset LATIN1 = java.nio.charset.StandardCharsets.ISO_8859_1;
+    /** What EscPosWriter emits for a cut (GS V 1). */
+    private static final String CUT = "\u001DV\u0001";
+
+    private static String render(String template, com.magilhub.printnats.spi.KotBitmapRenderer raster) {
+        Receipt r = receipt(template);
+        RenderResult res = ThermalKotRenderer.render(r, "Tandoor", true, false, 0, System.currentTimeMillis(), raster);
+        assertFalse(res.isSkipped());
+        return new String(res.bytes, LATIN1);
+    }
+
+    /**
+     * MerchantApp a8b6f6376: every thermal text KOT starts with 5 blank lines, so the header stays readable
+     * under a ticket rail — Templates 2 / 4 / 5, the default template (was 2) and the Template 6 text fallback.
+     */
+    @Test
+    public void everyTextKotStartsWithFiveBlankLines() {
+        assertEquals(5, ThermalKotRenderer.KOT_TOP_BLANK_LINES);
+        for (String template : new String[]{"1", "2", "4", "5", "6"}) {
+            String ascii = render(template, null);
+            String title = "1".equals(template) ? "REPRINTED" : "Tandoor KOT";
+            int at = ascii.indexOf(title);
+            assertTrue("T" + template, at > 0);
+            String head = ascii.substring(0, at);
+            int feeds = 0;
+            for (int i = 0; i < head.length(); i++) if (head.charAt(i) == '\n') feeds++;
+            assertEquals("T" + template + " line feeds above the first line", 5, feeds);
+        }
+    }
+
+    /**
+     * MerchantApp 446241f6c: the cut follows the Template 6 image directly — no text or feed in between
+     * (the top / bottom blank space is inside the bitmap).
+     */
+    @Test
+    public void imageModeCutsRightAfterTheImage() {
+        final byte[] image = "<<T6-IMAGE>>".getBytes(LATIN1);
+        String ascii = render("6", (lines, is58mm) -> image);
+        assertTrue(ascii.endsWith("<<T6-IMAGE>>" + CUT));
+        assertFalse("no line feeds around the image", ascii.contains("\n"));
+        assertFalse("ticket text is not sent as text", ascii.contains("ORDER:"));
     }
 
     @Test
@@ -118,7 +274,6 @@ public class KotT6ImageModeTest {
         // Everything keyed is bold Font A 1x1 (size2) — no role markers leak into the ESC/POS path.
         assertEquals(2, find(L, "ORDER:").size);
         assertEquals(2, find(L, "Dine In").size);
-        assertEquals(2, find(L, "Server:").size);
         assertEquals(2, find(L, "Ticket #:").size);
         assertEquals(2, find(L, "*** REPRINT ***").size);
         assertEquals(2, find(L, "1  Chicken Biryani").size);

@@ -18,8 +18,9 @@ import static com.magilhub.printnats.render.KotText.kotLeftRight;
 import static com.magilhub.printnats.render.KotText.notEmpty;
 
 /**
- * Template 2/3/4/5/6 KOT as abstract lines. Ported verbatim from MerchantApp
- * {@code PrintUtil.buildKotLines} (Release-35.5-p) — change layout here only.
+ * Template 2/3/4/5/6 KOT as abstract lines. Ported from MerchantApp {@code PrintUtil.buildKotLines}
+ * (Templates 2-5: Release-35.5-p; Template 6: Release-44, {@code 44b30074a} / {@code 10c65bded}) —
+ * change layout here only.
  */
 public final class KotLines {
     private KotLines() {
@@ -34,7 +35,8 @@ public final class KotLines {
     /**
      * Full builder. {@code modifierSize} sizes modifier groups, modifiers and item notes
      * (uiFeatureFlags.kotModifierFontSize). {@code orderHeader} = Template 6 layout:
-     * "ORDER: &lt;buzzer, else table&gt;" under the KOT title, centred date / Printed / Sent / Server,
+     * "ORDER: &lt;buzzer, else table, else *&gt; - &lt;customer name&gt;" under the KOT title with the customer's
+     * phone under it, the date and Printed time, no Server / Order # / separate customer block,
      * "*** REPRINT ***" at the end and dashed dividers only; the rest is the Template 5 ticket.
      *
      * <p>{@code imageMode} = Template 6 rendered as a bitmap: the sizes carried in
@@ -60,7 +62,7 @@ public final class KotLines {
         boolean hasBuzzer = receipt.getBuzzerNo() != null && !receipt.getBuzzerNo().trim().isEmpty();
         boolean hasTable = notEmpty(receipt.getTableName());
         boolean hasServer = notEmpty(receipt.getServerStaffName());
-        // Template 6 text mode: ORDER, order type, Ticket #, Order #, REPRINT in bold Font A 1x1 (size2),
+        // Template 6 text mode: ORDER, customer phone, order type, Ticket #, REPRINT in bold Font A 1x1 (size2),
         // like the items — one key size for all of them. In image mode the head lines (ORDER, order type)
         // get their own, larger role so the rasteriser can draw them above the key lines.
         int keySize = orderHeader ? (imageMode ? KotLineDesc.T6_ROLE_KEY : 2) : itemSize;
@@ -70,10 +72,19 @@ public final class KotLines {
         L.add(new KotLineDesc(isStation ? stationName + " KOT" : "Master KOT", false, true, false));
         L.add(new KotLineDesc(equalLine, false, true, false));
         if (orderHeader) {
-            // Template 6: the ticket is called by its buzzer, else its table ("-" when neither).
+            // Template 6: the ticket is called by its buzzer, else its table ("*" when neither).
             String orderRef = hasBuzzer ? receipt.getBuzzerNo().trim()
-                    : hasTable ? receipt.getTableName().toString() : "-";
-            L.add(new KotLineDesc("ORDER: " + orderRef, headSize, true, false));
+                    : hasTable ? receipt.getTableName().toString() : "*";
+            // The customer's name rides on the ORDER line and the mobile number prints right under it, both at
+            // the ORDER size (SKV Cumming, 18 Dec 2026). With no buzzer / table the name stands alone.
+            String customerName = receipt.getFullName() == null ? "" : String.valueOf(receipt.getFullName()).trim();
+            String customerPhone = receipt.getPhone() == null ? "" : String.valueOf(receipt.getPhone()).trim();
+            String orderLine = "ORDER: " + orderRef;
+            if (!customerName.isEmpty()) {
+                orderLine = "*".equals(orderRef) ? "ORDER: " + customerName : orderLine + " - " + customerName;
+            }
+            L.add(new KotLineDesc(orderLine, headSize, true, false));
+            if (!customerPhone.isEmpty()) L.add(new KotLineDesc(customerPhone, headSize, true, false));
         } else if (hasServer) {
             L.add(new KotLineDesc("Server: " + receipt.getServerStaffName(), false, false, false));
         }
@@ -101,18 +112,11 @@ public final class KotLines {
         if (orderHeader) {
             L.add(new KotLineDesc(receipt.getOrderDate() + " " + receipt.getOrderTime(),
                     KotLineDesc.SIZE_NORMAL, false, false));
-            // Date / Printed / Sent are left-aligned (ORDER, order type and Server stay centred).
-            // Printed = when this ticket comes out (a reprint / Failed Print Queue retry prints later);
-            // Sent = when the KOT was sent to the kitchen (currentTime is stamped by JS at KOT trigger).
+            // Date / Printed are left-aligned (ORDER and order type stay centred).
+            // Printed = when this ticket comes out (a reprint / Failed Print Queue retry prints later).
+            // No "Sent:" line (MerchantApp 446241f6c) and no Server line (SKV Cumming, 18 Dec 2026).
             L.add(new KotLineDesc("Printed: " + new SimpleDateFormat("hh:mm a", Locale.US).format(new Date(nowMillis)),
                     KotLineDesc.SIZE_NORMAL, false, false));
-            if (receipt.getCurrentTime() != null && !receipt.getCurrentTime().trim().isEmpty()) {
-                L.add(new KotLineDesc("Sent: " + receipt.getCurrentTime(), KotLineDesc.SIZE_NORMAL, false, false));
-            }
-            if (hasServer) {
-                L.add(new KotLineDesc(dashedLine, false, false, false));
-                L.add(new KotLineDesc("Server: " + receipt.getServerStaffName(), keySize, true, false));
-            }
         } else {
             L.add(new KotLineDesc(kotLeftRight(receipt.getOrderDate(), receipt.getOrderTime(), maxer), false, false, false));
         }
@@ -130,16 +134,21 @@ public final class KotLines {
             if (notEmpty(receipt.getGuestCount())) {
                 L.add(new KotLineDesc("Guests:" + receipt.getGuestCount(), false, false, false));
             }
-            if (hasKotBody) L.add(new KotLineDesc(dashedLine, false, false, false));
+            // Template 6: always a divider under the guest count, even with nothing before the items
+            // (MerchantApp 0ea4827ea).
+            if (hasKotBody || orderHeader) L.add(new KotLineDesc(dashedLine, false, false, false));
         }
-        if (notEmpty(receipt.getFullName())) {
-            L.add(new KotLineDesc(String.valueOf(receipt.getFullName()), itemSize, false, false));
-        }
-        if (notEmpty(receipt.getPhone())) {
-            L.add(new KotLineDesc(String.valueOf(receipt.getPhone()), itemSize, false, false));
-        }
-        if (notEmpty(receipt.getFullName()) || notEmpty(receipt.getPhone())) {
-            L.add(new KotLineDesc(dashedLine, false, false, false));
+        // Template 6 already printed the customer's name and phone with the ORDER line.
+        if (!orderHeader) {
+            if (notEmpty(receipt.getFullName())) {
+                L.add(new KotLineDesc(String.valueOf(receipt.getFullName()), itemSize, false, false));
+            }
+            if (notEmpty(receipt.getPhone())) {
+                L.add(new KotLineDesc(String.valueOf(receipt.getPhone()), itemSize, false, false));
+            }
+            if (notEmpty(receipt.getFullName()) || notEmpty(receipt.getPhone())) {
+                L.add(new KotLineDesc(dashedLine, false, false, false));
+            }
         }
 
         if (hasOrderNote) {
@@ -223,7 +232,8 @@ public final class KotLines {
                 && "true".equalsIgnoreCase(receipt.getShowKotNumber().toString())) {
             L.add(new KotLineDesc("Ticket #: " + receipt.getKotNo(), keySize, true, true));
         }
-        L.add(new KotLineDesc("Order #: " + receipt.getOrderNo(), keySize, true, true));
+        // Template 6 prints no Order # line (SKV Cumming, 18 Dec 2026).
+        if (!orderHeader) L.add(new KotLineDesc("Order #: " + receipt.getOrderNo(), keySize, true, true));
         // Template 6 prints the buzzer in its ORDER line already.
         if (hasBuzzer && !orderHeader) {
             L.add(new KotLineDesc("  Buzzer #: " + receipt.getBuzzerNo(), itemSize, true, true));

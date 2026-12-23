@@ -25,6 +25,21 @@ public final class ThermalKotRenderer {
     /** Uniform gap (dots) after every Template-2/3/4/5 line via ESC J. */
     private static final int T4_LINE_GAP_DOTS = 15;
 
+    /**
+     * Blank lines above the first line of every thermal KOT, so the ticket header stays readable when the
+     * KOT is slid under a ticket rail / shelf (MerchantApp a8b6f6376, SKV Cumming 16 Dec 2026). The text
+     * templates print this many line feeds; the Template 6 image carries the same space as pixels
+     * (the rasteriser's T6_TOP_FEED_PX, 30 dots a line).
+     */
+    static final int KOT_TOP_BLANK_LINES = 5;
+
+    /** {@link #KOT_TOP_BLANK_LINES} line feeds, for the text KOT templates. */
+    static String kotTopBlankLines() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < KOT_TOP_BLANK_LINES; i++) sb.append("\n");
+        return sb.toString();
+    }
+
     private ThermalKotRenderer() {
     }
 
@@ -67,11 +82,10 @@ public final class ThermalKotRenderer {
                 return lineTemplate(receipt, stationName, isStation, is58mm,
                         KotText.kotItemSize(receipt.getKotItemFontSize(), false), itemCase(receipt), template, nowMillis, null);
             case "6":
-                // T6: Template 5 with the "ORDER: <buzzer, else table>" header. Fixed typography either way
-                // (kotItemFontSize / kotModifierFontSize ignored). With a rasteriser it prints as ONE BITMAP
+                // T6: Template 5 with the "ORDER: <buzzer, else table> - <name>" header. Fixed typography either
+                // way (kotItemFontSize / kotModifierFontSize ignored). With a rasteriser it prints as ONE BITMAP
                 // at the T6_PX_* sizes (MerchantApp's image mode); without one it falls back to firmware text
-                // — items, ORDER, order type, Ticket # / Order # / REPRINT, Server bold Font A 1x1 (size2),
-                // modifiers A 1x1.
+                // — items, ORDER, phone, order type, Ticket # / REPRINT bold Font A 1x1 (size2), modifiers A 1x1.
                 return lineTemplate(receipt, stationName, isStation, is58mm,
                         kotBitmap != null ? KotLineDesc.T6_ROLE_ITEM : 2,
                         itemCase(receipt), template, nowMillis, kotBitmap);
@@ -122,13 +136,13 @@ public final class ThermalKotRenderer {
         List<KotLineDesc> lines = KotLines.build(receipt, isStation, stationName, maxer, itemSize, modifierSize,
                 itemTextCase, orderHeader, imageMode, nowMillis);
         if (imageMode) {
-            // One bitmap instead of per-line text, then the SAME tail as the text path
-            // (PrintUtil.getAsyncKotPrinterT4Impl: reset → printImage → "\n\n\n" → feed 3 → cut).
+            // One bitmap instead of per-line text. As the image receipt, the cut follows the image directly,
+            // with no text / feed commands in between — they left a T6 KOT uncut before a receipt on the same
+            // printer (MerchantApp 446241f6c: reset → printImage → cut). The blank space above the first line
+            // and under the last one is part of the bitmap (T6_TOP_FEED_PX / T6_BOTTOM_FEED_PX).
             byte[] image = kotBitmap.render(lines, is58mm);
             if (image != null) {
                 w.raw(image);
-                w.printText("\n\n\n", normal);
-                w.feedPaper(3);
                 w.cutPaper();
                 return RenderResult.bytes(w.toByteArray(), "thermal-T6-image", lines.size());
             }
@@ -137,6 +151,7 @@ public final class ThermalKotRenderer {
             lines = KotLines.build(receipt, isStation, stationName, maxer, 2, KotLineDesc.SIZE_NORMAL,
                     itemTextCase, true, false, nowMillis);
         }
+        w.printText(kotTopBlankLines(), normal);
         for (KotLineDesc d : lines) {
             w.setAlign(d.center ? EscPosWriter.TEXT_ALIGN_CENTER : EscPosWriter.TEXT_ALIGN_LEFT);
             byte[] size = sizeBytes(d.size, big, normal);
@@ -188,7 +203,7 @@ public final class ThermalKotRenderer {
         EscPosWriter w = new EscPosWriter();
         w.reset();
         w.setAlign(EscPosWriter.TEXT_ALIGN_CENTER);
-        w.printText("\n\n", dw);
+        w.printText(kotTopBlankLines(), dw);
 
         byte[] fontStyle;
         String kotFontStyle = receipt.getKotFontStyle();
