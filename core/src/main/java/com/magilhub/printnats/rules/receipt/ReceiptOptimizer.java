@@ -171,6 +171,9 @@ public final class ReceiptOptimizer {
         out.add("cards", Js.isArray(cards) ? cards.deepCopy() : new JsonArray());
         out.add("isSalesOrder", Js.or(get(rd, "isSalesOrder"), new JsonPrimitive(false)).deepCopy());
         out.add("eodTipConfig", Js.or(eod, JsonNull.INSTANCE).deepCopy());
+        // receiptData.cashTendered || "" — what the customer handed over and the change due (cash receipts only)
+        out.add("cashTendered", Js.or(get(rd, "cashTendered"), new JsonPrimitive("")).deepCopy());
+        out.add("cashChange", Js.or(get(rd, "cashChange"), new JsonPrimitive("")).deepCopy());
         out.add("loyalty_point_receipt", loyalty(get(rd, "loyalty_point_receipt"), get(rd, "pointsName")));
         return (JsonObject) Js.normalizeNumbers(out);
     }

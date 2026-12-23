@@ -207,6 +207,27 @@ public class ReceiptPayloadBuilderTest {
         assertFalse(builder.build(paidOrder(), restaurant(), new FakeServices()).payload.has("offlineOrderNo"));
     }
 
+    // ---- 0c. Cash Tendered / Change of a cash receipt ----------------------------------------------
+
+    /**
+     * optimizeReceiptData: {@code cashTendered: receiptData.cashTendered || "", cashChange: receiptData.cashChange || ""}.
+     * The app fills both on a cash order; the renderer prints them under the Paid line (TTN-875 / TTN-972: the
+     * optimizer used to drop them, so nothing printed). An order without them carries two empty strings.
+     */
+    @Test
+    public void cashTenderedAndChangeReachTheRenderer() {
+        JsonObject cash = paidOrder();
+        cash.addProperty("cashTendered", "25.00");
+        cash.addProperty("cashChange", "3.35");
+        JsonObject p = builder.build(cash, restaurant(), new FakeServices()).payload;
+        assertEquals("25.00", s(p, "cashTendered"));
+        assertEquals("3.35", s(p, "cashChange"));
+
+        JsonObject none = builder.build(paidOrder(), restaurant(), new FakeServices()).payload;
+        assertEquals("", s(none, "cashTendered"));
+        assertEquals("", s(none, "cashChange"));
+    }
+
     // ---- 1. plain paid receipt --------------------------------------------------------------------
 
     @Test
