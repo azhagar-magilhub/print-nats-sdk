@@ -405,8 +405,9 @@ export interface PrintNatsApi {
   lanStatus(): Promise<LanStatus>;
 
   /**
-   * Test print on one printer — the same renderer/transport as real KOTs (Star printers get Star commands, not
-   * ESC/POS). Works for printers not saved yet (Setup form). Not queued.
+   * Test print on one printer — MerchantApp's plain test page: "TEST PRINT" (double width), feed and cut on thermal
+   * printers; inverted "Test Print" and cut on Star printers (Star commands, not ESC/POS). Works for printers not
+   * saved yet (Setup form). Not queued.
    */
   testPrint(printer: PrinterConfig): Promise<{ ok: boolean; message?: string | null }>;
 
