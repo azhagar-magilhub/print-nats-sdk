@@ -247,10 +247,50 @@ public class ReceiptPayloadBuilderTest {
         assertEquals("true", s(on, "showStaffNameInReceipt"));
         assertEquals("Priya", s(on, "serverStaffName"));
         List<String> keys = new ArrayList<>(on.keySet());
-        assertEquals(keys.indexOf("showReceiptNo") + 1, keys.indexOf("showStaffNameInReceipt"));
+        // showReceiptNo, showBuzzerInReceipt, buzzerNo, showStaffNameInReceipt — MerchantApp's key order.
+        assertEquals(keys.indexOf("showReceiptNo") + 3, keys.indexOf("showStaffNameInReceipt"));
 
         assertEquals("true", s(builder.build(order, restaurant("{'showStaffNameInReceipt':'true'}"), new FakeServices()).payload,
                 "showStaffNameInReceipt"));
+    }
+
+    // ---- 0e. Buzzer number on the receipt (uiFeatureFlags.showBuzzerInReceipt) -----------------------
+
+    /**
+     * printNetworkReceipt: {@code showBuzzerInReceipt: uiFeatureFlags?.showBuzzerInReceipt?.toString() || "false"},
+     * {@code buzzerNo: orderDetails?.buzzerNo?.toString() || ""}; optimizeReceiptData passes both on next to
+     * showReceiptNo. The renderer prints "Buzzer #<n>" in place of Ticket # / Order # only for "true" AND a
+     * non-blank buzzer number (MerchantApp 3ecda8719), so the flag missing = the receipt as it printed before.
+     */
+    @Test
+    public void showBuzzerInReceiptFlagDefaultsToFalse() {
+        JsonObject order = paidOrder();
+
+        // Flag absent, no buzzer on the order: "false" and "" — nothing for the renderer to act on.
+        JsonObject off = builder.build(order, restaurant(), new FakeServices()).payload;
+        assertEquals("false", s(off, "showBuzzerInReceipt"));
+        assertEquals("", s(off, "buzzerNo"));
+
+        // Flag absent but the order has a buzzer: the number rides along, the flag stays "false".
+        order.addProperty("buzzerNo", "17");
+        JsonObject offWithBuzzer = builder.build(order, restaurant(), new FakeServices()).payload;
+        assertEquals("false", s(offWithBuzzer, "showBuzzerInReceipt"));
+        assertEquals("17", s(offWithBuzzer, "buzzerNo"));
+
+        JsonObject on = builder.build(order, restaurant("{'showBuzzerInReceipt':true}"), new FakeServices()).payload;
+        assertEquals("true", s(on, "showBuzzerInReceipt"));
+        assertEquals("17", s(on, "buzzerNo"));
+        List<String> keys = new ArrayList<>(on.keySet());
+        assertEquals(keys.indexOf("showReceiptNo") + 1, keys.indexOf("showBuzzerInReceipt"));
+        assertEquals(keys.indexOf("showReceiptNo") + 2, keys.indexOf("buzzerNo"));
+
+        assertEquals("true", s(builder.build(order, restaurant("{'showBuzzerInReceipt':'true'}"), new FakeServices()).payload,
+                "showBuzzerInReceipt"));
+
+        // A numeric buzzer number from the server still goes out as a string.
+        order.addProperty("buzzerNo", 9);
+        assertEquals("9", s(builder.build(order, restaurant("{'showBuzzerInReceipt':true}"), new FakeServices()).payload,
+                "buzzerNo"));
     }
 
     // ---- 1. plain paid receipt --------------------------------------------------------------------

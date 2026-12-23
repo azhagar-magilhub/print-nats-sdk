@@ -162,6 +162,12 @@ public final class ReceiptOptimizer {
         // receiptData.x.toString() — the hook always sets these to strings (JS would throw on undefined)
         out.addProperty("showKotNumber", string(get(rd, "showKotNumber")));
         out.addProperty("showReceiptNo", string(get(rd, "showReceiptNo")));
+        // receiptData.showBuzzerInReceipt?.toString() || 'false', receiptData.buzzerNo?.toString() || ''
+        JsonElement showBuzzer = get(rd, "showBuzzerInReceipt");
+        String showBuzzerStr = Js.isNullish(showBuzzer) ? "" : string(showBuzzer);
+        out.addProperty("showBuzzerInReceipt", showBuzzerStr.isEmpty() ? "false" : showBuzzerStr);
+        JsonElement buzzerNo = get(rd, "buzzerNo");
+        out.addProperty("buzzerNo", Js.isNullish(buzzerNo) ? "" : string(buzzerNo));
         // receiptData.showStaffNameInReceipt?.toString() || 'false'
         JsonElement showStaff = get(rd, "showStaffNameInReceipt");
         String showStaffStr = Js.isNullish(showStaff) ? "" : string(showStaff);

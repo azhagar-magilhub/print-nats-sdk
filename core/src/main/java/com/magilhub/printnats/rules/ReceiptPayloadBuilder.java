@@ -280,6 +280,10 @@ public final class ReceiptPayloadBuilder {
         put(u, "country", get(rd, "country"));
         u.addProperty("showKotNumber", restaurant.flag("showKotNumber", "false"));
         u.addProperty("showReceiptNo", restaurant.flag("showReceiptNo", "true"));
+        // Receipt / T.Receipt: when true and the order has a buzzer number, "Buzzer #<n>" prints in place of the
+        // Ticket # line and the Order # is left out (no buzzer -> prints as before). MerchantApp 3ecda8719.
+        u.addProperty("showBuzzerInReceipt", restaurant.flag("showBuzzerInReceipt", "false"));
+        u.addProperty("buzzerNo", Json.or(Json.str(order, "buzzerNo"), ""));
         u.addProperty("showStaffNameInReceipt", restaurant.flag("showStaffNameInReceipt", "false"));
         u.addProperty("showRestaurantName", restaurant.flag("showRestaurantName", "true"));
         u.add("reviewMessage", Js.or(get(flags, "reviewMessage"), new JsonPrimitive("")).deepCopy());

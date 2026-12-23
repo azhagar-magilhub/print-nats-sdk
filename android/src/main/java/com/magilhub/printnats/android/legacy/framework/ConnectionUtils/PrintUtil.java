@@ -818,6 +818,14 @@ public class PrintUtil {
         return currentY;
     }
 
+    /** uiFeatureFlags.showBuzzerInReceipt: on the receipt / T.Receipt the order's buzzer number takes
+     *  the place of the "Ticket #" line and the order number is left out. Only when the order HAS a
+     *  buzzer number - without one the receipt prints its Ticket # / Order # as before. */
+    static boolean buzzerOnReceipt(String showBuzzerInReceipt, String buzzerNo) {
+        return showBuzzerInReceipt != null && "true".equalsIgnoreCase(showBuzzerInReceipt.trim())
+                && buzzerNo != null && !buzzerNo.trim().isEmpty();
+    }
+
     private static String centerTextPadStrict(String text, int maxCols, boolean doubleWidth) {
         if (text == null) text = "";
         text = text.replace("\t", " ").trim(); // avoid tabs; trim leading spaces that break centering
@@ -977,12 +985,17 @@ public class PrintUtil {
             String locationLine = centerTextPadStrict(locationName, cols, false);
             printerCommands.printText("\n" + locationLine, new byte[]{0x1D, 0x21, 0x00});
 
-            if (kotNoValue != null && !kotNoValue.trim().isEmpty() && showKotValue != null && !showKotValue.toString().isEmpty() && "true".equalsIgnoreCase(showKotValue.toString())) {
+            boolean buzzerInReceipt = buzzerOnReceipt(receipt.getShowBuzzerInReceipt(), receipt.getBuzzerNo());
+            if (buzzerInReceipt) {
+                String buzzerLine = centerTextPadStrict("Buzzer #" + receipt.getBuzzerNo().trim(), cols, true);
+                // Bold, double width and height (was double width only).
+                printerCommands.printText("\n" + buzzerLine, EscPosPrinterCommands.TEXT_SIZE_BIG, null, null, EscPosPrinterCommands.TEXT_WEIGHT_BOLD);
+            } else if (kotNoValue != null && !kotNoValue.trim().isEmpty() && showKotValue != null && !showKotValue.toString().isEmpty() && "true".equalsIgnoreCase(showKotValue.toString())) {
                 String kotNoLine = centerTextPadStrict("Ticket #" + kotNoValue, cols, true);
                 printerCommands.printText("\n" + kotNoLine, EscPosPrinterCommands.TEXT_SIZE_DOUBLE_WIDTH);
             }
 
-            if (orderNoValue != null && !orderNoValue.trim().isEmpty() && showReceiptValue != null && !showReceiptValue.toString().isEmpty() && "true".equalsIgnoreCase(showReceiptValue.toString())) {
+            if (!buzzerInReceipt && orderNoValue != null && !orderNoValue.trim().isEmpty() && showReceiptValue != null && !showReceiptValue.toString().isEmpty() && "true".equalsIgnoreCase(showReceiptValue.toString())) {
                 String orderNoLine = centerTextPadStrict("#" + orderNoValue, cols, true);
                 printerCommands.printText("\n" + orderNoLine, EscPosPrinterCommands.TEXT_SIZE_DOUBLE_WIDTH);
             }
@@ -3988,12 +4001,25 @@ public class PrintUtil {
 
             String kotNo = receiptJson.getKotNo();
             String showKotNo = receiptJson.getShowKotNumber();
-            if (kotNo != null && !kotNo.trim().isEmpty() && showKotNo != null && !showKotNo.toString().isEmpty() && "true".equalsIgnoreCase(showKotNo.toString())) {
-                paint.setTypeface(mediumFont);
+            // showBuzzerInReceipt: the buzzer number takes the Ticket # line (and the Order # is left out below).
+            boolean buzzerInReceipt = buzzerOnReceipt(receiptJson.getShowBuzzerInReceipt(), receiptJson.getBuzzerNo());
+            String ticketLine = buzzerInReceipt
+                    ? "Buzzer #" + receiptJson.getBuzzerNo().trim()
+                    : (kotNo != null && !kotNo.trim().isEmpty() && showKotNo != null && !showKotNo.toString().isEmpty() && "true".equalsIgnoreCase(showKotNo.toString()))
+                            ? "Ticket #" + kotNo : null;
+            if (ticketLine != null) {
+                // The buzzer number prints bold at the outlet-name size (SKV Cumming, 16 Dec 2026); it is
+                // shrunk only if a long value would not fit the paper. Ticket # keeps its look.
+                int ticketLineSize = buzzerInReceipt ? businessNameSize : orderNoSize;
+                paint.setTypeface(buzzerInReceipt ? boldFont : mediumFont);
                 paint.setTextAlign(Paint.Align.CENTER);
-                paint.setTextSize(orderNoSize); // Use same size as order number for visual balance
-                canvas.drawText("Ticket #" + kotNo, width / 2, currentY + orderNoSize, paint);
-                currentY += orderNoSize;
+                paint.setTextSize(ticketLineSize);
+                while (buzzerInReceipt && ticketLineSize > orderNoSize && paint.measureText(ticketLine) > effectiveWidth) {
+                    ticketLineSize -= 2;
+                    paint.setTextSize(ticketLineSize);
+                }
+                canvas.drawText(ticketLine, width / 2, currentY + ticketLineSize, paint);
+                currentY += ticketLineSize;
                 currentY += sectionSpacing * 1.5f; // More space after order type
             }
 
@@ -4016,7 +4042,7 @@ public class PrintUtil {
             String orderedTime = receiptJson.getEtaTime() != null ? receiptJson.getEtaTime() : "";
             String orderNoVal = "";
             String showReceiptNo = receiptJson.getShowReceiptNo();
-            if (receiptJson.getOrderNo() != null && !receiptJson.getOrderNo().trim().isEmpty() && showReceiptNo != null && !showReceiptNo.toString().isEmpty() && "true".equalsIgnoreCase(showReceiptNo.toString())) {
+            if (!buzzerInReceipt && receiptJson.getOrderNo() != null && !receiptJson.getOrderNo().trim().isEmpty() && showReceiptNo != null && !showReceiptNo.toString().isEmpty() && "true".equalsIgnoreCase(showReceiptNo.toString())) {
                 orderNoVal = receiptJson.getOrderNo() != null ? "Order #" + receiptJson.getOrderNo() : "";
             }
             String printedTime = (receiptJson.getOrderDate() != null ? receiptJson.getOrderDate() : "") + (receiptJson.getOrderTime() != null ? (" " + receiptJson.getOrderTime()) : "");
@@ -5214,12 +5240,25 @@ public class PrintUtil {
 
             String kotNo = receiptJson.getKotNo();
             String showKotNo = receiptJson.getShowKotNumber();
-            if (kotNo != null && !kotNo.trim().isEmpty() && showKotNo != null && !showKotNo.toString().isEmpty() && "true".equalsIgnoreCase(showKotNo.toString())) {
-                paint.setTypeface(mediumFont);
+            // showBuzzerInReceipt: the buzzer number takes the Ticket # line (and the Order # is left out below).
+            boolean buzzerInReceipt = buzzerOnReceipt(receiptJson.getShowBuzzerInReceipt(), receiptJson.getBuzzerNo());
+            String ticketLine = buzzerInReceipt
+                    ? "Buzzer #" + receiptJson.getBuzzerNo().trim()
+                    : (kotNo != null && !kotNo.trim().isEmpty() && showKotNo != null && !showKotNo.toString().isEmpty() && "true".equalsIgnoreCase(showKotNo.toString()))
+                            ? "Ticket #" + kotNo : null;
+            if (ticketLine != null) {
+                // The buzzer number prints bold at the outlet-name size (SKV Cumming, 16 Dec 2026); it is
+                // shrunk only if a long value would not fit the paper. Ticket # keeps its look.
+                int ticketLineSize = buzzerInReceipt ? businessNameSize : orderNoSize;
+                paint.setTypeface(buzzerInReceipt ? boldFont : mediumFont);
                 paint.setTextAlign(Paint.Align.CENTER);
-                paint.setTextSize(orderNoSize); // Use same size as order number for visual balance
-                canvas.drawText("Ticket #" + kotNo, width / 2, currentY + orderNoSize, paint);
-                currentY += orderNoSize;
+                paint.setTextSize(ticketLineSize);
+                while (buzzerInReceipt && ticketLineSize > orderNoSize && paint.measureText(ticketLine) > effectiveWidth) {
+                    ticketLineSize -= 2;
+                    paint.setTextSize(ticketLineSize);
+                }
+                canvas.drawText(ticketLine, width / 2, currentY + ticketLineSize, paint);
+                currentY += ticketLineSize;
                 currentY += sectionSpacing * 1.5f; // More space after order type
             }
 
@@ -5253,7 +5292,7 @@ public class PrintUtil {
             //String orderedTime = receiptJson.getEtaTime() != null ? receiptJson.getEtaTime() : "";
             String orderNoVal = "";
             String showReceiptNo = receiptJson.getShowReceiptNo();
-            if (receiptJson.getOrderNo() != null && !receiptJson.getOrderNo().trim().isEmpty() && showReceiptNo != null && !showReceiptNo.toString().isEmpty() && "true".equalsIgnoreCase(showReceiptNo.toString())) {
+            if (!buzzerInReceipt && receiptJson.getOrderNo() != null && !receiptJson.getOrderNo().trim().isEmpty() && showReceiptNo != null && !showReceiptNo.toString().isEmpty() && "true".equalsIgnoreCase(showReceiptNo.toString())) {
                 orderNoVal = receiptJson.getOrderNo() != null ? "Order #" + receiptJson.getOrderNo() : "";
             }
             String printedTime = (receiptJson.getOrderDate() != null ? receiptJson.getOrderDate() : "") + (receiptJson.getOrderTime() != null ? (" " + receiptJson.getOrderTime()) : "");

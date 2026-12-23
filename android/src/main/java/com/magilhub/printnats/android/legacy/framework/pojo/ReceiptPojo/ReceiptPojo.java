@@ -70,6 +70,9 @@ public class ReceiptPojo {
 
     private String showKotNumber;
     private String showReceiptNo;
+    // uiFeatureFlags.showBuzzerInReceipt + the order's buzzer number (PrintUtil.buzzerOnReceipt).
+    private String showBuzzerInReceipt;
+    private String buzzerNo;
     private String showStaffNameInReceipt;
     private String showRestaurantName;
 
@@ -321,6 +324,14 @@ public class ReceiptPojo {
 
     public String getShowReceiptNo() {
         return showReceiptNo;
+    }
+
+    public String getShowBuzzerInReceipt() {
+        return showBuzzerInReceipt;
+    }
+
+    public String getBuzzerNo() {
+        return buzzerNo;
     }
 
     public String getShowStaffNameInReceipt() {

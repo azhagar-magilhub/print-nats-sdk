@@ -466,6 +466,11 @@ public class Receipt {
     @Expose
     private String showPartySize;
 
+    // uiFeatureFlags.showBuzzerInReceipt: buzzer number instead of Ticket # / Order # on the receipt.
+    @SerializedName("showBuzzerInReceipt")
+    @Expose
+    private String showBuzzerInReceipt;
+
     @SerializedName("showKotNumber")
     @Expose
     private String showKotNumber;
@@ -1533,6 +1538,7 @@ public class Receipt {
         this.showKotNumber = showKotNumber;
     }
     public String getShowKotNumber() { return showKotNumber; }
+    public String getShowBuzzerInReceipt() { return showBuzzerInReceipt; }
 
     public void setShowBatchNote(String showBatchNote) {
         this.showBatchNote = showBatchNote;
