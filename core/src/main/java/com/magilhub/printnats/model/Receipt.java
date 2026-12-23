@@ -639,6 +639,11 @@ public class Receipt {
     @Expose
     private String kotModifierFontSize;
 
+    // Thermal Template 6 (image KOT): overall font size level "1" | "2" | "3" (ThermalKotRenderer.t6FontScale).
+    @SerializedName("kotFontSize")
+    @Expose
+    private String kotFontSize;
+
     @SerializedName("kotItemTextCase")
     @Expose
     private String kotItemTextCase;
@@ -1541,6 +1546,7 @@ public class Receipt {
     public String getKotItemFontSize() { return kotItemFontSize; }
     public String getKotItemTextCase() { return kotItemTextCase; }
     public String getKotModifierFontSize() { return kotModifierFontSize; }
+    public String getKotFontSize() { return kotFontSize; }
 
 
 }

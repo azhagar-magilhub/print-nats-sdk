@@ -30,6 +30,7 @@ JAVA_HOME=~/.jenv/versions/11 ./gradlew :parity:testDebugUnitTest -PmerchantAppD
 | Thermal KOT **T6** — image mode (what ships) | `renderT6KotBitmap` at Release-44 (image again since `9fc01675d`) | `spi/KotBitmapRenderer` → `T6KotBitmapRenderer` (Android Canvas / desktop Java2D) | line roles unit-tested; the bitmap needs a Canvas, so JVM coverage is the desktop twin + a real print | ✅ (deviation 3c only) |
 | Thermal KOT "3" | falls through to T1 (no thermal T3) | same — falls through to T1 (QA #117, 2026-12-02; the SDK's own thermal T3 was removed) | byte-for-byte vs legacy with templateNo 3 | ✅ |
 | Star KOT T1–T6 | `StarPrintUtil.printStarKot*` | `StarKotTemplates` (mechanical port) | ICommandBuilder call-for-call | ✅ |
+| Thermal T6 font size (`uiFeatureFlags.kotFontSize` 1 / 2 / 3) | `PrintUtil.t6FontScale` → `renderT6KotBitmap(scale)` (`9b685f4f8`) | `ThermalKotRenderer.t6FontScale` → `spi/ScaledKotBitmapRenderer` | scale mapping + flag-absent = plain call unit-tested; bitmap height on the desktop twin | ✅ by test |
 | Modifier font size (`uiFeatureFlags.kotModifierFontSize`) | `kotModifierSize` — Star T5/T6 only; thermal T2–T5 size modifiers with the item | `KotText.kotModifierSize` | call-for-call across the size ladder | ✅ |
 | Default template (blank `templateNo`) | JS fallback `"1"` | `"1"` (was `"3"` until QA #117) | unit | ✅ |
 | Receipt payload (printNetworkReceipt + optimizeReceiptData) | JS (27.4) | `ReceiptPayloadBuilder` | 16 unit tests, values derived from JS | ✅ (see receipt-port-notes.md) |

@@ -33,6 +33,11 @@ public class T6KotBitmapRendererTest {
 
     /** Same fixture as core's KotT6ImageModeTest; repeated because core's test classes are not on this classpath. */
     private static Receipt t6Receipt() {
+        return t6Receipt(null);
+    }
+
+    /** {@code kotFontSize}: uiFeatureFlags.kotFontSize as it rides in the KOT payload; null = not sent. */
+    private static Receipt t6Receipt(String kotFontSize) {
         Date now = new Date();
         JsonObject it = new JsonObject();
         it.addProperty("quantity", "1");
@@ -70,6 +75,7 @@ public class T6KotBitmapRendererTest {
         r.addProperty("comment", "no onions please");
         r.addProperty("isCustomizationCountRequired", true);
         r.add("items", items);
+        if (kotFontSize != null) r.addProperty("kotFontSize", kotFontSize);
         return new Gson().fromJson(r, Receipt.class);
     }
 
@@ -134,6 +140,35 @@ public class T6KotBitmapRendererTest {
         assertEquals(0x1D, bytes[r[4]]);
         assertEquals(0x56, bytes[r[4] + 1]);
         assertEquals(0x01, bytes[r[4] + 2]);
+    }
+
+    private static int[] rasterAt(String kotFontSize) {
+        return raster(ThermalKotRenderer.render(t6Receipt(kotFontSize), "Tandoor", true, false, 0,
+                System.currentTimeMillis(), new T6KotBitmapRenderer()).bytes);
+    }
+
+    /**
+     * MerchantApp 9b685f4f8: uiFeatureFlags.kotFontSize 2 / 3 print the whole ticket at 1.2x / 1.4x; unset,
+     * blank, "1" or anything else is the base size. The blank space above the first line does not scale.
+     */
+    @Test
+    public void kotFontSizeScalesTheTicketAndUnsetIsTheBaseSize() {
+        int[] unset = rasterAt(null);
+        int inkUnset = unset[3] - unset[2];
+        for (String same : new String[]{"", "1", "7", "big"}) {
+            int[] r = rasterAt(same);
+            assertEquals("kotFontSize=" + same + " rows", unset[1], r[1]);
+            assertEquals("kotFontSize=" + same + " first ink row", unset[2], r[2]);
+            assertEquals("kotFontSize=" + same + " last ink row", unset[3], r[3]);
+        }
+        int[] two = rasterAt("2");
+        int[] three = rasterAt("3");
+        int inkTwo = two[3] - two[2];
+        int inkThree = three[3] - three[2];
+        assertEquals("paper width does not change", unset[0], three[0]);
+        assertTrue("level 2 is about 1.2x: " + inkUnset + " -> " + inkTwo, inkTwo > inkUnset * 1.12 && inkTwo < inkUnset * 1.45);
+        assertTrue("level 3 is about 1.4x: " + inkUnset + " -> " + inkThree, inkThree > inkTwo && inkThree > inkUnset * 1.3);
+        assertTrue("top blank space stays ~150 px: " + three[2], three[2] >= 150 && three[2] < 215);
     }
 
     @Test

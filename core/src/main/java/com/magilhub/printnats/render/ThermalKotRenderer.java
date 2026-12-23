@@ -4,6 +4,7 @@ import com.magilhub.printnats.model.Item;
 import com.magilhub.printnats.model.Option;
 import com.magilhub.printnats.model.Receipt;
 import com.magilhub.printnats.spi.KotBitmapRenderer;
+import com.magilhub.printnats.spi.ScaledKotBitmapRenderer;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,6 +42,19 @@ public final class ThermalKotRenderer {
     }
 
     private ThermalKotRenderer() {
+    }
+
+    /**
+     * Template 6 font scale for uiFeatureFlags.kotFontSize, so the size can be tuned per outlet without a
+     * new build (MerchantApp {@code PrintUtil.t6FontScale}):
+     * "1" (or unset / anything else) = 1x — the base T6_PX_* sizes (items 38 px);
+     * "2" = 1.2x; "3" = 1.4x, the size of the Clover kitchen ticket merchants compare against.
+     */
+    public static float t6FontScale(String cfg) {
+        String s = cfg == null ? "" : cfg.trim();
+        if ("2".equals(s)) return 1.2f;
+        if ("3".equals(s)) return 1.4f;
+        return 1f;
     }
 
     public static String resolveTemplate(String templateNo) {
@@ -82,9 +96,10 @@ public final class ThermalKotRenderer {
                 return lineTemplate(receipt, stationName, isStation, is58mm,
                         KotText.kotItemSize(receipt.getKotItemFontSize(), false), itemCase(receipt), template, nowMillis, null);
             case "6":
-                // T6: Template 5 with the "ORDER: <buzzer, else table> - <name>" header. Fixed typography either
-                // way (kotItemFontSize / kotModifierFontSize ignored). With a rasteriser it prints as ONE BITMAP
-                // at the T6_PX_* sizes (MerchantApp's image mode); without one it falls back to firmware text
+                // T6: Template 5 with the "ORDER: <buzzer, else table> - <name>" header. kotItemFontSize /
+                // kotModifierFontSize are ignored either way. With a rasteriser it prints as ONE BITMAP at the
+                // T6_PX_* sizes times uiFeatureFlags.kotFontSize (MerchantApp's image mode); without one it falls
+                // back to firmware text, which has no in-between sizes and so ignores kotFontSize
                 // — items, ORDER, phone, order type, Ticket # / REPRINT bold Font A 1x1 (size2), modifiers A 1x1.
                 return lineTemplate(receipt, stationName, isStation, is58mm,
                         kotBitmap != null ? KotLineDesc.T6_ROLE_ITEM : 2,
@@ -140,7 +155,13 @@ public final class ThermalKotRenderer {
             // with no text / feed commands in between — they left a T6 KOT uncut before a receipt on the same
             // printer (MerchantApp 446241f6c: reset → printImage → cut). The blank space above the first line
             // and under the last one is part of the bitmap (T6_TOP_FEED_PX / T6_BOTTOM_FEED_PX).
-            byte[] image = kotBitmap.render(lines, is58mm);
+            // Size level from uiFeatureFlags.kotFontSize (1 | 2 | 3, see t6FontScale). Level 1 — and a
+            // rasteriser that cannot scale — takes the plain call, so an outlet without the flag prints
+            // exactly as before it existed.
+            float t6Scale = t6FontScale(receipt.getKotFontSize());
+            byte[] image = t6Scale != 1f && kotBitmap instanceof ScaledKotBitmapRenderer
+                    ? ((ScaledKotBitmapRenderer) kotBitmap).render(lines, is58mm, t6Scale)
+                    : kotBitmap.render(lines, is58mm);
             if (image != null) {
                 w.raw(image);
                 w.cutPaper();

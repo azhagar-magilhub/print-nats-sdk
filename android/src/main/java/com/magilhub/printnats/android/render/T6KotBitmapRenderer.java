@@ -9,7 +9,7 @@ import android.graphics.Typeface;
 
 import com.magilhub.printnats.android.legacy.escpos.EscPosPrinterCommands;
 import com.magilhub.printnats.render.KotLineDesc;
-import com.magilhub.printnats.spi.KotBitmapRenderer;
+import com.magilhub.printnats.spi.ScaledKotBitmapRenderer;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,10 +27,11 @@ import java.util.List;
  * MerchantApp and the legacy receipt renderer load them. An app without them gets {@code null} back and
  * {@code ThermalKotRenderer} falls back to T6 text mode rather than dropping the ticket.
  */
-public final class T6KotBitmapRenderer implements KotBitmapRenderer {
+public final class T6KotBitmapRenderer implements ScaledKotBitmapRenderer {
 
     // Template 6 sizes in printer pixels (203 dpi; firmware Font A 1x1 is 24 px tall). MerchantApp
-    // Release-44: about 12% up from the first cut (5ab890967).
+    // Release-44: about 12% up from the first cut (5ab890967). These are the base sizes (level 1);
+    // uiFeatureFlags.kotFontSize = 2 or 3 prints the whole ticket at 1.2x / 1.4x.
     private static final float T6_PX_HEAD = 40f;
     private static final float T6_PX_KEY = 36f;
     private static final float T6_PX_ITEM = 38f;
@@ -65,10 +66,16 @@ public final class T6KotBitmapRenderer implements KotBitmapRenderer {
 
     @Override
     public byte[] render(List<KotLineDesc> lines, boolean is58mm) {
+        return render(lines, is58mm, 1f);
+    }
+
+    /** {@code scale}: uiFeatureFlags.kotFontSize 1 | 2 | 3 as 1x / 1.2x / 1.4x (ThermalKotRenderer.t6FontScale). */
+    @Override
+    public byte[] render(List<KotLineDesc> lines, boolean is58mm, float scale) {
         Bitmap kotImage = null;
         Bitmap kotBw = null;
         try {
-            kotImage = renderT6KotBitmap(context, lines, is58mm, 1f, 1f);
+            kotImage = renderT6KotBitmap(context, lines, is58mm, scale, scale);
             kotBw = convertToBlackAndWhite(kotImage);
             return EscPosPrinterCommands.bitmapToBytes(kotBw);
         } catch (Throwable e) {

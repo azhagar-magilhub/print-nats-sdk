@@ -170,6 +170,9 @@ public final class KotPayloadBuilder {
         // Blank on purpose (MerchantApp useNetworkPrintService does the same): KotText.kotModifierSize
         // then puts modifiers one Star step below the item instead of pinning them to a size.
         p.addProperty("kotModifierFontSize", r.flag("kotModifierFontSize", ""));
+        // Thermal KOT Template 6 (image ticket): overall font size level, 1 | 2 | 3. Unset = "" = level 1,
+        // the base size (MerchantApp 9b685f4f8).
+        p.addProperty("kotFontSize", r.flag("kotFontSize", ""));
         p.addProperty("showPaymentMethod", r.flag("showPaymentMethod", "false"));
         p.addProperty("showGrandTotal", r.flag("showGrandTotal", "true"));
         p.addProperty("showUpperCaseItemName", r.flag("showUpperCaseItemName", "true"));

@@ -354,4 +354,91 @@ public class KotT6ImageModeTest {
         String ascii = new String(res.bytes, java.nio.charset.StandardCharsets.ISO_8859_1);
         assertTrue("falls back to the text ticket", ascii.contains("Chicken Biryani"));
     }
+
+    // ---- uiFeatureFlags.kotFontSize (MerchantApp 9b685f4f8) -----------------------------------------
+
+    @Test
+    public void kotFontSizeLevelsMapToScale() {
+        assertEquals(1f, ThermalKotRenderer.t6FontScale(null), 0f);
+        assertEquals(1f, ThermalKotRenderer.t6FontScale(""), 0f);
+        assertEquals(1f, ThermalKotRenderer.t6FontScale("1"), 0f);
+        assertEquals(1.2f, ThermalKotRenderer.t6FontScale("2"), 0f);
+        assertEquals(1.2f, ThermalKotRenderer.t6FontScale(" 2 "), 0f);
+        assertEquals(1.4f, ThermalKotRenderer.t6FontScale("3"), 0f);
+        // Anything else is the base size, never a guess.
+        assertEquals(1f, ThermalKotRenderer.t6FontScale("4"), 0f);
+        assertEquals(1f, ThermalKotRenderer.t6FontScale("0"), 0f);
+        assertEquals(1f, ThermalKotRenderer.t6FontScale("big"), 0f);
+        assertEquals(1f, ThermalKotRenderer.t6FontScale("2.0"), 0f);
+    }
+
+    /** Records which entry point ThermalKotRenderer used, and the scale it passed. */
+    private static final class RecordingRaster implements com.magilhub.printnats.spi.ScaledKotBitmapRenderer {
+        int plainCalls;
+        int scaledCalls;
+        float scale;
+
+        @Override
+        public byte[] render(List<KotLineDesc> lines, boolean is58mm) {
+            plainCalls++;
+            return "<<PLAIN>>".getBytes(LATIN1);
+        }
+
+        @Override
+        public byte[] render(List<KotLineDesc> lines, boolean is58mm, float scale) {
+            scaledCalls++;
+            this.scale = scale;
+            return "<<SCALED>>".getBytes(LATIN1);
+        }
+    }
+
+    private static Receipt t6ReceiptWithFontSize(String kotFontSize) {
+        JsonObject r = GSON.toJsonTree(t6Receipt()).getAsJsonObject();
+        if (kotFontSize != null) r.addProperty("kotFontSize", kotFontSize);
+        return GSON.fromJson(r, Receipt.class);
+    }
+
+    /** Flag missing, blank, "1" or junk: the plain call, i.e. the ticket as it printed before the flag. */
+    @Test
+    public void withoutKotFontSizeTheTicketPrintsAtTheBaseSize() {
+        for (String cfg : new String[]{null, "", "1", "9", "large"}) {
+            RecordingRaster raster = new RecordingRaster();
+            RenderResult res = ThermalKotRenderer.render(t6ReceiptWithFontSize(cfg), "Tandoor", true, false, 0,
+                    System.currentTimeMillis(), raster);
+            assertEquals("kotFontSize=" + cfg, 1, raster.plainCalls);
+            assertEquals("kotFontSize=" + cfg, 0, raster.scaledCalls);
+            assertTrue(new String(res.bytes, LATIN1).endsWith("<<PLAIN>>" + CUT));
+        }
+    }
+
+    @Test
+    public void kotFontSizeTwoAndThreeScaleTheImage() {
+        RecordingRaster two = new RecordingRaster();
+        ThermalKotRenderer.render(t6ReceiptWithFontSize("2"), "Tandoor", true, false, 0, System.currentTimeMillis(), two);
+        assertEquals(0, two.plainCalls);
+        assertEquals(1, two.scaledCalls);
+        assertEquals(1.2f, two.scale, 0f);
+
+        RecordingRaster three = new RecordingRaster();
+        ThermalKotRenderer.render(t6ReceiptWithFontSize("3"), "Tandoor", true, false, 0, System.currentTimeMillis(), three);
+        assertEquals(1.4f, three.scale, 0f);
+    }
+
+    /** A host rasteriser that only knows the one-method interface still prints, at its own size. */
+    @Test
+    public void aPlainRasteriserIgnoresKotFontSize() {
+        final byte[] image = "<<HOST>>".getBytes(LATIN1);
+        RenderResult res = ThermalKotRenderer.render(t6ReceiptWithFontSize("3"), "Tandoor", true, false, 0,
+                System.currentTimeMillis(), (lines, is58mm) -> image);
+        assertTrue(new String(res.bytes, LATIN1).endsWith("<<HOST>>" + CUT));
+    }
+
+    /** The lines and the text-mode fallback do not depend on kotFontSize: firmware text has no such sizes. */
+    @Test
+    public void kotFontSizeLeavesTheTextFallbackAlone() {
+        long now = System.currentTimeMillis();
+        byte[] unset = ThermalKotRenderer.render(t6ReceiptWithFontSize(null), "Tandoor", true, false, 0, now).bytes;
+        byte[] three = ThermalKotRenderer.render(t6ReceiptWithFontSize("3"), "Tandoor", true, false, 0, now).bytes;
+        assertTrue(java.util.Arrays.equals(unset, three));
+    }
 }

@@ -29,6 +29,21 @@ public class RulesTest {
 
     // ---- KotPayloadBuilder -------------------------------------------------------------------------
 
+    /** uiFeatureFlags.kotFontSize (number or string in the API) goes out as a string on new and edit KOTs. */
+    @Test
+    public void kotFontSizeFlagGoesOutInTheKotPayload() {
+        Restaurant numeric = restaurant("6");
+        numeric.raw.getAsJsonObject("uiFeatureFlags").addProperty("kotFontSize", 3);
+        assertEquals("3", s(new KotPayloadBuilder(numeric, dates).kot(order("OT-P"), null, false), "kotFontSize"));
+        assertEquals("3", s(new KotPayloadBuilder(numeric, dates).editKot(order("OT-P")), "kotFontSize"));
+
+        Restaurant text = restaurant("6");
+        text.raw.getAsJsonObject("uiFeatureFlags").addProperty("kotFontSize", "2");
+        assertEquals("2", s(new KotPayloadBuilder(text, dates).kot(order("OT-P"), null, false), "kotFontSize"));
+
+        assertEquals("", s(new KotPayloadBuilder(restaurant("6"), dates).editKot(order("OT-P")), "kotFontSize"));
+    }
+
     @Test
     public void kotPayloadMatchesJsBuilder() {
         JsonObject p = new KotPayloadBuilder(restaurant(null), dates).kot(order("OT-P"), null, false);
@@ -45,6 +60,7 @@ public class RulesTest {
         assertEquals("false", s(p, "showPartySize"));  // default
         assertEquals("true", s(p, "showStaffNameInKOT"));
         assertEquals("size7", s(p, "kotItemFontSize"));
+        assertEquals("kotFontSize unset → blank = Template 6 base size", "", s(p, "kotFontSize"));
         assertEquals(">>> Fire <<<", s(p, "batchNote"));
         assertEquals("sortOrder 1 → no Fire", "false", s(p, "showBatchNote"));
         assertEquals("2", s(p, "kotFont"));
