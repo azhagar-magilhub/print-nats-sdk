@@ -102,12 +102,12 @@ public class KotT6ImageModeTest {
         assertEquals(KotLineDesc.T6_ROLE_KEY, find(L, "Ticket #:").size);
         assertEquals(KotLineDesc.T6_ROLE_KEY, find(L, "*** REPRINT ***").size);
         // Item: items, order note, table.
-        assertEquals(KotLineDesc.T6_ROLE_ITEM, find(L, "1  Chicken Biryani").size);
+        assertEquals(KotLineDesc.T6_ROLE_ITEM, find(L, "1 Chicken Biryani").size);
         assertEquals(KotLineDesc.T6_ROLE_ITEM, find(L, "no onions please").size);
         assertEquals(KotLineDesc.T6_ROLE_ITEM, find(L, "Table:").size);
         // Modifier: the group line, the option line and the item note.
         assertEquals(KotLineDesc.T6_ROLE_MODIFIER, find(L, "Spice").size);
-        assertEquals(KotLineDesc.T6_ROLE_MODIFIER, find(L, "1  Hot").size);
+        assertEquals(KotLineDesc.T6_ROLE_MODIFIER, find(L, "1 Hot").size);
         assertEquals(KotLineDesc.T6_ROLE_MODIFIER, find(L, "Extra Spicy").size);
         // Meta: the date / Printed lines keep the normal size, so they draw at T6_PX_META.
         assertEquals(KotLineDesc.SIZE_NORMAL, find(L, "10/30/2026").size);
@@ -276,7 +276,7 @@ public class KotT6ImageModeTest {
         assertEquals(2, find(L, "Dine In").size);
         assertEquals(2, find(L, "Ticket #:").size);
         assertEquals(2, find(L, "*** REPRINT ***").size);
-        assertEquals(2, find(L, "1  Chicken Biryani").size);
+        assertEquals(2, find(L, "1 Chicken Biryani").size);
         assertEquals(KotLineDesc.SIZE_NORMAL, find(L, "Spice").size);
         for (KotLineDesc d : L) {
             assertTrue("role marker in text mode: " + d.size + " on " + d.text, d.size <= KotLineDesc.SIZE_MAX);
@@ -284,33 +284,32 @@ public class KotT6ImageModeTest {
     }
 
     /**
-     * The T6 item block, pinned line for line. Template 6 no longer matches MerchantApp byte-for-byte
-     * (it is a bitmap, and these indents were widened on request 2026-10-30), so the thermal parity suite
-     * skips it and this is what guards the layout instead.
+     * The T6 item block, pinned line for line: MerchantApp Release-44's spacing (PrintUtil.buildKotLines). Template 6
+     * is a bitmap, so the thermal parity suite skips it and this is what guards the layout instead.
      */
     @Test
-    public void template6OpensUpTheItemBlock() {
+    public void template6ItemBlockUsesMerchantAppSpacing() {
         for (boolean imageMode : new boolean[]{true, false}) {
             List<KotLineDesc> L = t6Lines(imageMode);
             String mode = imageMode ? "image" : "text";
-            // Two spaces between the quantity and the name, not one.
-            assertEquals(mode, "1  Chicken Biryani", find(L, "1  Chicken").text);
-            // The modifier block is indented under its item: group 2, option 3, note 3.
-            assertEquals(mode, "  Spice", find(L, "Spice").text);
-            assertEquals(mode, "   1  Hot", find(L, "1  Hot").text);
-            assertEquals(mode, "   Extra Spicy", find(L, "Extra Spicy").text);
+            // One space between the quantity and the name.
+            assertEquals(mode, "1 Chicken Biryani", find(L, "1 Chicken").text);
+            // Group flush left, option one space, note two.
+            assertEquals(mode, "Spice", find(L, "Spice").text);
+            assertEquals(mode, " 1 Hot", find(L, "1 Hot").text);
+            assertEquals(mode, "  Extra Spicy", find(L, "Extra Spicy").text);
         }
     }
 
-    /** customizationCountRequired off ⇒ no count, and no gap left behind where it would have been. */
+    /** customizationCountRequired off ⇒ no count (MerchantApp keeps the two separator spaces; the image trims them). */
     @Test
     public void withoutTheCountConfigTheModifierStillSitsUnderItsGroup() {
         Receipt r = t6Receipt();
         r.setIsCustomizationCountRequired(false);
         List<KotLineDesc> L = KotLines.build(r, true, "Tandoor", 46, KotLineDesc.T6_ROLE_ITEM,
                 KotLineDesc.T6_ROLE_MODIFIER, "title", true, true, 0L);
-        assertEquals("  Spice", find(L, "Spice").text);
-        assertEquals("   Hot", find(L, "Hot").text);
+        assertEquals("Spice", find(L, "Spice").text);
+        assertEquals("  Hot", find(L, "Hot").text);
     }
 
     /** Templates 1-5 keep MerchantApp's exact spacing — the parity suite still compares them byte-for-byte. */

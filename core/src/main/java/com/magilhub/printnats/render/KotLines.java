@@ -162,14 +162,8 @@ public final class KotLines {
             L.add(new KotLineDesc(dashedLine, false, false, false));
         }
 
-        // Template 6 is read at arm's length on a kitchen rail, so it opens the item block up:
-        // a wider gap between the quantity and the item name, and the modifiers indented under it
-        // (user 2026-10-30). Templates 1-5 keep MerchantApp's exact spacing — the parity suite checks it.
-        String qtyGap = orderHeader ? "  " : " ";
-        String groupIndent = orderHeader ? "  " : "";
-        String optionIndent = orderHeader ? "   " : " ";
-        String countGap = orderHeader ? "  " : " ";
-        String noteIndent = orderHeader ? "   " : "  ";
+        // Spacing is MerchantApp's on every template, Template 6 included (Jayesh 2026-12-24; T6 had a wider gap
+        // after the quantity and deeper indents since 2026-10-30).
 
         // Items grouped by category
         LinkedHashMap<String, List<Item>> groupedMap = KotText.groupItemsByCategoryPreservingOrder(receipt.getItems());
@@ -180,26 +174,24 @@ public final class KotLines {
         }
         for (int ci = 0; ci < cats.size(); ci++) {
             for (Item item : groupedMap.get(cats.get(ci))) {
-                String qtyName = item.getQuantity() + qtyGap + item.getItemName();
+                String qtyName = item.getQuantity() + " " + item.getItemName();
                 L.add(new KotLineDesc(applyItemCase(qtyName, itemTextCase, upperItem), itemSize, false, false));
                 if (item.getOptions() != null && item.getOptions().size() > 0) {
                     for (Option op : item.getOptions()) {
                         String[] parts = op.getOptionName().split(":");
                         // The count itself is config — uiFeatureFlags/restaurantDetails.customizationCountRequired
-                        // (KotPayloadBuilder copies it to isCustomizationCountRequired). Off ⇒ no count at all,
-                        // and on T6 the gap it would have left goes away with it.
+                        // (KotPayloadBuilder copies it to isCustomizationCountRequired). Off ⇒ no count.
                         String cc = receipt.getIsCustomizationCountRequired() ? op.getQuantity() : "";
-                        String count = orderHeader && cc.isEmpty() ? "" : cc + countGap;
                         if (parts.length > 1) {
-                            L.add(new KotLineDesc(groupIndent + parts[0], modifierSize, false, true));
-                            L.add(new KotLineDesc(optionIndent + count + applyItemCase(parts[1], itemTextCase, upperItem), modifierSize, false, true));
+                            L.add(new KotLineDesc(parts[0], modifierSize, false, true));
+                            L.add(new KotLineDesc(" " + cc + " " + applyItemCase(parts[1], itemTextCase, upperItem), modifierSize, false, true));
                         } else {
-                            L.add(new KotLineDesc(optionIndent + count + applyItemCase(op.getOptionName(), itemTextCase, upperItem), modifierSize, false, true));
+                            L.add(new KotLineDesc(" " + cc + " " + applyItemCase(op.getOptionName(), itemTextCase, upperItem), modifierSize, false, true));
                         }
                     }
                 }
                 if (item.getComment() != null && !item.getComment().isEmpty()) {
-                    L.add(new KotLineDesc(noteIndent + applyItemCase(item.getComment(), itemTextCase, upperItem), modifierSize, false, true));
+                    L.add(new KotLineDesc("  " + applyItemCase(item.getComment(), itemTextCase, upperItem), modifierSize, false, true));
                 }
             }
             if (ci < cats.size() - 1) L.add(new KotLineDesc(dashedLine, false, false, false));
